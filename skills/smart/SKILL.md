@@ -13,7 +13,20 @@ You (the main agent) are the PRIMARY. Workers are fresh subagents via the Agent
 tool (`general-purpose`, self-contained prompts — subagents cannot see this
 conversation). State lives ONLY in ledger files.
 
-## 0. Workspace
+## 0. Generative UI form (always first)
+
+After announcing "Entering smart mode (ledger orchestration)", show the role form. Do not skip it.
+
+1. Call ListModels (host tool).
+2. Call `orchestra_form` with that text and the task.
+3. Call **AskUserQuestion** with the returned `questions` (4 questions: Goal, Planner, Coder, Reviewer). The user picks models and whether this is ICM / in-chat.
+4. Map the picked labels back to model ids (strip " (Recommended)"). If Goal was "Re-suggest", use `orchestra_suggest`. If "In-chat only", do not dispatch orchestra sessions.
+5. `orchestra_config` `set.roles` with the picked ids (skip if In-chat).
+6. If ICM: `orchestra_icm_init`.
+
+If `orchestra_form` or AskUserQuestion is unavailable, skip the form, use the locked split in `~/.llm-orchestra/config.json`, and say so.
+
+## 0b. Workspace
 
 At start, create `.smart/<slug>/` in the project root. slug = first 8 chars of the
 md5 of the task text (hex only — never derive the slug from user-supplied words,
@@ -90,9 +103,8 @@ allow, resume the highest-value unexplored branch (LATS/SWE-Search-style tree
 search, file-based).
 
 **[E3] Parallel approach racing** (hard tasks, or any task that trips the 2-fail
-guard): instead of serial switching, launch 2–3 workers CONCURRENTLY (one Agent
-call each, sent in a single message), each implementing a DIFFERENT approach from
-`notes.md` in its own isolated copy (git worktree, or `.smart/<slug>/racing-N/`
+guard): prefer **Swarmstorm** when its skills/CLI are available (propose a task swarm or build-verify run; workers settle shared files; verifiers walk the result). Fall back to 2–3 concurrent Agent workers, one per approach from
+`notes.md`, each in its own isolated copy (git worktree, or `.smart/<slug>/racing-N/`
 copies). Keep the FIRST that passes verification; loser summaries fold into
 `notes.md` (loser learnings are not wasted). Serialize any merge/commit step —
 concurrent writes to the same ledger are the documented failure mode. Evidence:
@@ -212,6 +224,8 @@ Change bindings with `/orchestra-config`. ICM mode (`/icm`) is the resumable led
 If orchestra tools are missing: fall back to same-model Agent subagents. Disclose that E6 was not multi-model. Never simulate a planner/coder/reviewer reply.
 
 ICM + smart: when both are on, `orchestra_icm_init` can stamp the pipeline and `.smart/<slug>/` keeps the GVS5H ledger (notes, tasks, tests_spec). They are complementary: ICM is disk state per stage; smart is the loop policy.
+
+Swarmstorm + smart: E3 racing and any "fan out" step prefer Swarmstorm (`orchestrate` + `swarm` + `swarm-board`). The `.smart/` ledger still tracks tasks and verify. Do not run Swarmstorm workers before the generative UI form and the user's go.
 
 ## Auto-trigger
 
